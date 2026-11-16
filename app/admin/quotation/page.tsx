@@ -43,13 +43,16 @@ export default function QuotationGenerator() {
         { id: '4', icon: 'business', title: 'Business Registration', scope: '• Private Limited Company registration\n• MCA filing and compliance\n• DIN & DSC support', rate: 12000, suffix: '' },
         { id: '5', icon: 'accounting', title: 'Accounting & Bookkeeping', scope: '• Monthly bookkeeping\n• Financial statements\n• Advisory support', rate: 6000, suffix: '/ month' },
         { id: '6', icon: 'compliance', title: 'Compliance &\nLegal Documentation', scope: '• Agreements & legal documents\n• Regulatory compliance support\n• Changing advisory', rate: 5000, suffix: '' },
-        // Adding a 7th item for testing auto-pagination!
         { id: '7', icon: 'business', title: 'Additional Consulting', scope: '• Strategic growth planning\n• Market analysis', rate: 10000, suffix: '' },
     ]);
+
+    const [advancePct, setAdvancePct] = useState<number>(50);
 
     const subtotal = items.reduce((acc, item) => acc + item.rate, 0);
     const gst = subtotal * 0.18;
     const total = subtotal + gst;
+    const advanceAmount = Math.round((total * advancePct) / 100);
+    const balanceAmount = total - advanceAmount;
 
     const handleAddItem = () => {
         setItems([...items, { id: Date.now().toString(), icon: 'gst', title: '', scope: '', rate: 0, suffix: '' }]);
@@ -70,7 +73,8 @@ export default function QuotationGenerator() {
     const data = {
         baseUrl: typeof window !== 'undefined' ? window.location.origin : '',
         quotationNo, date, validUntil, clientName, clientAddress1, clientAddress2, clientGSTIN,
-        salutation, introduction, items, subtotal, gst, total
+        salutation, introduction, items, subtotal, gst, total,
+        advancePct, advanceAmount, balanceAmount
     };
 
     return (
@@ -163,6 +167,55 @@ export default function QuotationGenerator() {
                                     </div>
                                 </div>
                             ))}
+                        </div>
+                    </div>
+
+                    {/* Payment Terms (Advance Before & Balance After) */}
+                    <div className="pt-4 border-t border-border-main">
+                        <h3 className="font-semibold mb-3">Payment Terms (Before & After Schedule)</h3>
+                        <div className="bg-gray-50 border border-border-main rounded-lg p-4 space-y-3">
+                            <div>
+                                <div className="flex justify-between text-sm mb-1.5">
+                                    <label className="font-medium">Advance Required to Start Work</label>
+                                    <span className="font-semibold text-brand-primary">{advancePct}%</span>
+                                </div>
+                                <div className="flex gap-2 items-center">
+                                    <input 
+                                        type="range" 
+                                        min="0" 
+                                        max="100" 
+                                        step="5" 
+                                        value={advancePct} 
+                                        onChange={e => setAdvancePct(Number(e.target.value))} 
+                                        className="w-full accent-brand-primary cursor-pointer"
+                                    />
+                                    <div className="flex gap-1">
+                                        {[25, 50, 75, 100].map(pct => (
+                                            <button
+                                                key={pct}
+                                                type="button"
+                                                onClick={() => setAdvancePct(pct)}
+                                                className={`px-2.5 py-1 text-xs font-medium rounded border transition-colors ${advancePct === pct ? 'bg-brand-primary text-white border-brand-primary' : 'bg-white border-border-main text-gray-700 hover:bg-gray-100'}`}
+                                            >
+                                                {pct}%
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="border-t border-gray-200 pt-3 grid grid-cols-2 gap-3 text-sm">
+                                <div className="bg-white p-3 rounded-lg border border-gray-200">
+                                    <span className="text-xs text-gray-500 block">Pay Before (Advance):</span>
+                                    <span className="font-bold text-green-700 text-base">₹{advanceAmount.toLocaleString('en-IN')}</span>
+                                    <span className="text-xs text-gray-400 block mt-0.5">{advancePct}% to commence work</span>
+                                </div>
+                                <div className="bg-white p-3 rounded-lg border border-gray-200">
+                                    <span className="text-xs text-gray-500 block">Pay After (On Delivery):</span>
+                                    <span className="font-bold text-gray-900 text-base">₹{balanceAmount.toLocaleString('en-IN')}</span>
+                                    <span className="text-xs text-gray-400 block mt-0.5">{100 - advancePct}% before final delivery</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>

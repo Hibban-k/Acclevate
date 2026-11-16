@@ -25,6 +25,7 @@ export default function InvoiceGenerator() {
     const [clientAddress1, setClientAddress1] = useState('123 Business Street,');
     const [clientAddress2, setClientAddress2] = useState('Your City, Your State - 123456');
     const [clientGSTIN, setClientGSTIN] = useState('27ABCDE1234F1Z5');
+    const [paidAmount, setPaidAmount] = useState<number>(0);
     
     const [items, setItems] = useState<InvoiceItem[]>([
         { id: '1', title: 'GST Registration & Compliance', subtitle: 'New GST registration and monthly/quarterly return filing support.', qty: 1, rate: 2500 },
@@ -36,6 +37,7 @@ export default function InvoiceGenerator() {
     const subtotal = items.reduce((acc, item) => acc + (item.rate * item.qty), 0);
     const gst = subtotal * 0.18;
     const total = subtotal + gst;
+    const balanceDue = Math.max(0, total - (paidAmount || 0));
 
     const handleAddItem = () => {
         setItems([...items, { id: Date.now().toString(), title: '', subtitle: '', qty: 1, rate: 0 }]);
@@ -54,7 +56,8 @@ export default function InvoiceGenerator() {
     const data = {
         baseUrl: typeof window !== 'undefined' ? window.location.origin : '',
         invoiceNo, date, dueDate, clientName, clientCompany, clientAddress1, clientAddress2, clientGSTIN,
-        items, subtotal, gst, total
+        items, subtotal, gst, total,
+        paidAmount, balanceDue
     };
 
     return (
@@ -134,6 +137,90 @@ export default function InvoiceGenerator() {
                                     </div>
                                 </div>
                             ))}
+                        </div>
+                    </div>
+
+                    {/* Payment & Settlement (Paid amount / Half paid / Due balance) */}
+                    <div className="pt-4 border-t border-border-main">
+                        <div className="flex justify-between items-center mb-3">
+                            <h3 className="font-semibold">Payment & Settlement</h3>
+                            <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${
+                                balanceDue === 0 && total > 0
+                                    ? 'bg-green-100 text-green-800 border border-green-200' 
+                                    : paidAmount > 0 
+                                    ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                    : 'bg-gray-100 text-gray-700'
+                            }`}>
+                                {balanceDue === 0 && total > 0 ? 'Fully Paid' : paidAmount > 0 ? 'Partially Paid' : 'Payment Due'}
+                            </span>
+                        </div>
+                        
+                        <div className="bg-gray-50 border border-border-main rounded-lg p-4 space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium mb-1">
+                                    Amount Already Paid (Advance) (₹)
+                                </label>
+                                <div className="flex flex-wrap gap-2 items-center">
+                                    <input 
+                                        type="number" 
+                                        className="flex-1 min-w-[160px] border border-border-main rounded-lg p-2 text-sm bg-white" 
+                                        value={paidAmount || ''} 
+                                        placeholder="0"
+                                        onChange={e => setPaidAmount(Number(e.target.value) || 0)} 
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setPaidAmount(Math.round(total / 2))}
+                                        className="px-3 py-2 text-xs font-medium bg-white border border-border-main rounded-lg hover:bg-gray-100 transition-colors whitespace-nowrap"
+                                        title="Set to 50% of Total"
+                                    >
+                                        50% Advance
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPaidAmount(total)}
+                                        className="px-3 py-2 text-xs font-medium bg-white border border-border-main rounded-lg hover:bg-gray-100 transition-colors whitespace-nowrap"
+                                        title="Mark Full Amount Paid"
+                                    >
+                                        100% Paid
+                                    </button>
+                                    {paidAmount > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setPaidAmount(0)}
+                                            className="px-2 py-2 text-xs text-red-600 hover:bg-red-50 rounded-lg transition-colors whitespace-nowrap"
+                                        >
+                                            Reset
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Live calculation breakdown */}
+                            <div className="border-t border-gray-200 pt-3 text-sm space-y-1.5">
+                                <div className="flex justify-between text-gray-600">
+                                    <span>Subtotal:</span>
+                                    <span>₹{subtotal.toLocaleString('en-IN')}</span>
+                                </div>
+                                <div className="flex justify-between text-gray-600">
+                                    <span>GST (18%):</span>
+                                    <span>₹{gst.toLocaleString('en-IN')}</span>
+                                </div>
+                                <div className="flex justify-between font-semibold text-gray-900 border-t border-gray-200 pt-1">
+                                    <span>Total Invoice Value:</span>
+                                    <span>₹{total.toLocaleString('en-IN')}</span>
+                                </div>
+                                {paidAmount > 0 && (
+                                    <div className="flex justify-between text-green-700 font-medium">
+                                        <span>Amount Paid (Advance):</span>
+                                        <span>- ₹{paidAmount.toLocaleString('en-IN')}</span>
+                                    </div>
+                                )}
+                                <div className="flex justify-between font-bold text-base text-brand-primary border-t border-gray-200 pt-1.5">
+                                    <span>{paidAmount > 0 ? 'Balance Due:' : 'Total Payable:'}</span>
+                                    <span>₹{balanceDue.toLocaleString('en-IN')}</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>

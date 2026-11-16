@@ -459,10 +459,18 @@ export const InvoicePDF: React.FC<InvoiceProps> = ({ data }) => (
             <Text style={styles.metaLabel}>Date</Text>
             <Text style={styles.metaValue}>{data.date}</Text>
           </View>
-          <View style={styles.metaRowLast}>
+          <View style={data.paidAmount > 0 ? styles.metaRow : styles.metaRowLast}>
             <Text style={styles.metaLabel}>Due Date</Text>
             <Text style={styles.metaValue}>{data.dueDate}</Text>
           </View>
+          {data.paidAmount > 0 && (
+            <View style={styles.metaRowLast}>
+              <Text style={styles.metaLabel}>Status</Text>
+              <Text style={[styles.metaValue, { color: (data.balanceDue ?? (data.total - data.paidAmount)) <= 0 ? '#15803D' : '#B45309', fontFamily: 'Helvetica-Bold' }]}>
+                {(data.balanceDue ?? (data.total - data.paidAmount)) <= 0 ? 'PAID' : 'PARTIALLY PAID'}
+              </Text>
+            </View>
+          )}
         </View>
       </View>
 
@@ -527,10 +535,31 @@ export const InvoicePDF: React.FC<InvoiceProps> = ({ data }) => (
             <Text style={styles.totalLabel}>GST (18%)</Text>
             <Text style={styles.totalValue}>{'Rs. ' + data.gst.toLocaleString('en-IN')}</Text>
           </View>
-          <View style={styles.payableRow}>
-            <Text style={styles.payableLabel}>Total Payable</Text>
-            <Text style={styles.payableValue}>{'Rs. ' + data.total.toLocaleString('en-IN')}</Text>
-          </View>
+          {data.paidAmount > 0 ? (
+            <>
+              <View style={styles.totalRow}>
+                <Text style={styles.totalLabel}>Total Amount</Text>
+                <Text style={styles.totalValue}>{'Rs. ' + data.total.toLocaleString('en-IN')}</Text>
+              </View>
+              <View style={[styles.totalRow, { backgroundColor: '#F0FDF4' }]}>
+                <Text style={[styles.totalLabel, { color: '#166534', fontFamily: 'Helvetica-Bold' }]}>Amount Paid (Advance)</Text>
+                <Text style={[styles.totalValue, { color: '#166534' }]}>
+                  {'- Rs. ' + Number(data.paidAmount).toLocaleString('en-IN')}
+                </Text>
+              </View>
+              <View style={[styles.payableRow, { backgroundColor: (data.balanceDue ?? (data.total - data.paidAmount)) <= 0 ? '#15803D' : TEAL }]}>
+                <Text style={styles.payableLabel}>BALANCE DUE</Text>
+                <Text style={styles.payableValue}>
+                  {'Rs. ' + Number(data.balanceDue ?? Math.max(0, data.total - data.paidAmount)).toLocaleString('en-IN')}
+                </Text>
+              </View>
+            </>
+          ) : (
+            <View style={styles.payableRow}>
+              <Text style={styles.payableLabel}>Total Payable</Text>
+              <Text style={styles.payableValue}>{'Rs. ' + data.total.toLocaleString('en-IN')}</Text>
+            </View>
+          )}
         </View>
       </View>
 
@@ -541,7 +570,13 @@ export const InvoicePDF: React.FC<InvoiceProps> = ({ data }) => (
           <View style={styles.termsCol}>
             <Text style={styles.footerSectionTitle}>Terms & Conditions</Text>
             <Text style={styles.termsItem}>1. Invoice is due within 15 days from the date of issue.</Text>
-            <Text style={styles.termsItem}>2. Payment terms: 50% advance, 50% before final delivery.</Text>
+            <Text style={styles.termsItem}>
+              {data.paidAmount > 0
+                ? ((data.balanceDue ?? (data.total - data.paidAmount)) <= 0
+                    ? '2. Payment status: Invoice has been paid in full.'
+                    : `2. Payment status: Rs. ${Number(data.paidAmount).toLocaleString('en-IN')} received as advance. Balance Rs. ${Number(data.balanceDue ?? Math.max(0, data.total - data.paidAmount)).toLocaleString('en-IN')} due on or before ${data.dueDate}.`)
+                : '2. Payment terms: 50% advance, 50% before final delivery.'}
+            </Text>
             <Text style={styles.termsItem}>3. Any additional government fees (if applicable) will be charged separately.</Text>
             <Text style={styles.termsItem}>4. Work will commence upon receipt of advance payment and signed authorization.</Text>
           </View>
@@ -579,5 +614,3 @@ export const InvoicePDF: React.FC<InvoiceProps> = ({ data }) => (
     </Page>
   </Document>
 );
-
-

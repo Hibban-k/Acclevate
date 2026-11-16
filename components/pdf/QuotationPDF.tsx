@@ -633,48 +633,75 @@ export const QuotationPDF: React.FC<QuotationProps> = ({ data }) => (
             <Text style={styles.payableLabel}>TOTAL PAYABLE</Text>
             <Text style={styles.payableValue}>{'Rs. ' + data.total.toLocaleString('en-IN')}</Text>
           </View>
+          {data.advancePct != null && data.advancePct < 100 && (
+            <>
+              <View style={[styles.totalRow, { backgroundColor: '#F0FDF4', borderTopWidth: 1, borderTopColor: BORDER }]}>
+                <Text style={[styles.totalLabel, { color: '#166534', fontFamily: 'Helvetica-Bold' }]}>
+                  {`ADVANCE (${data.advancePct}% BEFORE START)`}
+                </Text>
+                <Text style={[styles.totalValue, { color: '#166534' }]}>
+                  {'Rs. ' + Number(data.advanceAmount ?? Math.round(data.total * data.advancePct / 100)).toLocaleString('en-IN')}
+                </Text>
+              </View>
+              <View style={[styles.totalRow, { backgroundColor: '#F8FAFC' }]}>
+                <Text style={[styles.totalLabel, { color: DARK, fontFamily: 'Helvetica-Bold' }]}>
+                  {`BALANCE (${100 - data.advancePct}% ON DELIVERY)`}
+                </Text>
+                <Text style={[styles.totalValue, { color: DARK }]}>
+                  {'Rs. ' + Number(data.balanceAmount ?? (data.total - Math.round(data.total * data.advancePct / 100))).toLocaleString('en-IN')}
+                </Text>
+              </View>
+            </>
+          )}
         </View>
       </View>
 
       {/* Terms and Conditions (moved to content body) */}
       <View style={styles.contentFooter} wrap={false}>
-      <View style={styles.footerTopRow}>
-        {/* Terms */}
-        <View style={styles.termsCol}>
-          <Text style={styles.footerSectionTitle}>TERMS & CONDITIONS</Text>
-          <Text style={styles.termsItem}>1. Quotation is valid for 15 days from the date of issue.</Text>
-          <Text style={styles.termsItem}>2. Payment terms: 50% advance, 50% before final delivery.</Text>
-          <Text style={styles.termsItem}>3. Any additional government fees (if applicable) will be charged separately.</Text>
-          <Text style={styles.termsItem}>4. Work will commence upon receipt of advance payment and signed authorization.</Text>
-          <Text style={styles.termsItem}>5. The above services are subject to terms and conditions of Acclevate Business Solutions.</Text>
+        <View style={styles.footerTopRow}>
+          {/* Terms */}
+          <View style={styles.termsCol}>
+            <Text style={styles.footerSectionTitle}>TERMS & CONDITIONS</Text>
+            <Text style={styles.termsItem}>1. Quotation is valid for 15 days from the date of issue.</Text>
+            <Text style={styles.termsItem}>
+              {data.advancePct != null && data.advancePct < 100
+                ? `2. Payment terms: ${data.advancePct}% advance (Rs. ${Number(data.advanceAmount ?? Math.round(data.total * data.advancePct / 100)).toLocaleString('en-IN')}) before work commences, and ${100 - data.advancePct}% (Rs. ${Number(data.balanceAmount ?? (data.total - Math.round(data.total * data.advancePct / 100))).toLocaleString('en-IN')}) before final delivery.`
+                : '2. Payment terms: 50% advance, 50% before final delivery.'}
+            </Text>
+            <Text style={styles.termsItem}>3. Any additional government fees (if applicable) will be charged separately.</Text>
+            <Text style={styles.termsItem}>4. Work will commence upon receipt of advance payment and signed authorization.</Text>
+            <Text style={styles.termsItem}>5. The above services are subject to terms and conditions of Acclevate Business Solutions.</Text>
+          </View>
+          {/* Next Steps */}
+          <View style={styles.nextStepsCol}>
+            <Text style={styles.footerSectionTitle}>NEXT STEPS</Text>
+            <View style={styles.stepRow}>
+              <View style={styles.stepIcon}><DocIcon /></View>
+              <Text style={styles.stepText}>Review the quotation</Text>
+            </View>
+            <View style={styles.stepRow}>
+              <View style={styles.stepIcon}><CheckIcon /></View>
+              <Text style={styles.stepText}>Confirm and approve</Text>
+            </View>
+            <View style={styles.stepRow}>
+              <View style={styles.stepIcon}><EnvIcon /></View>
+              <Text style={styles.stepText}>
+                {data.advancePct != null && data.advancePct < 100
+                  ? `Pay ${data.advancePct}% advance & start work`
+                  : "We'll get started right away"}
+              </Text>
+            </View>
+          </View>
         </View>
-        {/* Next Steps */}
-        <View style={styles.nextStepsCol}>
-          <Text style={styles.footerSectionTitle}>NEXT STEPS</Text>
-          <View style={styles.stepRow}>
-            <View style={styles.stepIcon}><DocIcon /></View>
-            <Text style={styles.stepText}>Review the quotation</Text>
-          </View>
-          <View style={styles.stepRow}>
-            <View style={styles.stepIcon}><CheckIcon /></View>
-            <Text style={styles.stepText}>Confirm and approve</Text>
-          </View>
-          <View style={styles.stepRow}>
-            <View style={styles.stepIcon}><EnvIcon /></View>
-            <Text style={styles.stepText}>{"We'll get started right away"}</Text>
-          </View>
-        </View>
-      </View>
 
-      {/* Sign-off */}
-      <View style={styles.footerSignOff}>
-        <View style={styles.signOffLine} />
-        <Text style={styles.signOffText}>Looking forward to working with you.</Text>
-        <Text style={styles.signOffName}>Team Acclevate</Text>
-      </View>
+        {/* Sign-off */}
+        <View style={styles.footerSignOff}>
+          <View style={styles.signOffLine} />
+          <Text style={styles.signOffText}>Looking forward to working with you.</Text>
+          <Text style={styles.signOffName}>Team Acclevate</Text>
+        </View>
       </View>
 
     </Page>
   </Document>
 );
-
