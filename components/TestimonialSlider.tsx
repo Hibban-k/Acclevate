@@ -17,81 +17,6 @@ interface Review {
   verified: boolean;
 }
 
-const reviews: Review[] = [
-  {
-    id: "1",
-    name: "Rajeev Sharma",
-    role: "CEO",
-    company: "TechFlow Solutions",
-    photo: "https://i.pravatar.cc/150?u=a042581f4e29026024d",
-    rating: 5,
-    date: "2 weeks ago",
-    service: "Tax & GST",
-    review: "Acclevate transformed our financial and tax compliance structure. Their proactive guidance on GST filing saved us countless hours and plugged operational leaks.",
-    verified: true,
-  },
-  {
-    id: "2",
-    name: "Priya Desai",
-    role: "Founder",
-    company: "Bloom Retail Brands",
-    photo: "https://i.pravatar.cc/150?u=a04258114e29026702d",
-    rating: 5,
-    date: "3 weeks ago",
-    service: "eCommerce Growth",
-    review: "The expertise the team brings is unparalleled. We scaled our retail operations across 3 new cities with absolute confidence knowing our compliance was flawless.",
-    verified: true,
-  },
-  {
-    id: "3",
-    name: "Amit Patel",
-    role: "Director",
-    company: "Apex Logistics",
-    photo: "https://i.pravatar.cc/150?u=a04258114e29026302d",
-    rating: 5,
-    date: "1 month ago",
-    service: "Bookkeeping",
-    review: "Not just another consulting firm. They became an extension of our core management team, aggressively optimizing our financial processes and providing sharp MIS reports.",
-    verified: true,
-  },
-  {
-    id: "4",
-    name: "Neha Singhania",
-    role: "Managing Director",
-    company: "Zenith Capital Partners",
-    photo: "https://i.pravatar.cc/150?u=a042581f4e29026704d",
-    rating: 5,
-    date: "1 month ago",
-    service: "Corporate Legal",
-    review: "Acclevate handled our complete corporate compliance, trademark filings, and documentation with precision. Their rapid turnaround gave our board total peace of mind.",
-    verified: true,
-  },
-  {
-    id: "5",
-    name: "Vikramaditya Roy",
-    role: "Founder & CEO",
-    company: "Kuber HealthTech",
-    photo: "https://i.pravatar.cc/150?u=a04258114e29026708d",
-    rating: 5,
-    date: "2 months ago",
-    service: "GST Advisory",
-    review: "Navigating complex multi-state GST regulations for a fast-growing startup was daunting until we partnered with Acclevate. Prompt responses and zero compliance hiccups.",
-    verified: true,
-  },
-  {
-    id: "6",
-    name: "Ananya Verma",
-    role: "Co-Founder",
-    company: "Aura Organics D2C",
-    photo: "https://i.pravatar.cc/150?u=a04258114e29026709d",
-    rating: 5,
-    date: "2 months ago",
-    service: "Financial MIS",
-    review: "Their monthly financial review meetings gave our leadership team complete visibility into cash flows, burn rate, and unit profitability. Truly a trustworthy financial partner.",
-    verified: true,
-  },
-];
-
 const GoogleGLogo = ({ className = "w-4 h-4" }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none">
     <path
@@ -120,11 +45,44 @@ const GoogleStar = ({ className = "w-3.5 h-3.5" }: { className?: string }) => (
 );
 
 export default function TestimonialSlider() {
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [overallRating, setOverallRating] = useState<number>(5.0);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [pageIndex, setPageIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [isPaused, setIsPaused] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Fetch real 5-star Google Business reviews
+  useEffect(() => {
+    let isMounted = true;
+    async function loadReviews() {
+      try {
+        const res = await fetch('/api/reviews');
+        if (!res.ok) {
+          throw new Error('Failed to load reviews');
+        }
+        const data = await res.json();
+        if (isMounted && data && Array.isArray(data.reviews)) {
+          setReviews(data.reviews);
+          if (typeof data.rating === 'number' && data.rating > 0) {
+            setOverallRating(data.rating);
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching Google reviews:', err);
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    }
+    loadReviews();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Detect mobile screen width (< 640px)
   useEffect(() => {
@@ -139,15 +97,16 @@ export default function TestimonialSlider() {
 
   const totalPages = isMobile ? reviews.length : Math.ceil(reviews.length / 2);
 
-  // Keep index within bounds if screen width changes
+  // Keep index within bounds if reviews or screen width changes
   useEffect(() => {
-    if (pageIndex >= totalPages) {
+    if (totalPages > 0 && pageIndex >= totalPages) {
       setPageIndex(0);
     }
   }, [totalPages, pageIndex]);
 
   const startTimer = () => {
     if (intervalRef.current) clearInterval(intervalRef.current);
+    if (totalPages <= 1) return;
     intervalRef.current = setInterval(() => {
       if (!isPaused) {
         setDirection(1);
@@ -157,19 +116,23 @@ export default function TestimonialSlider() {
   };
 
   useEffect(() => {
-    startTimer();
+    if (totalPages > 1) {
+      startTimer();
+    }
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
   }, [isPaused, totalPages]);
 
   const handleNext = () => {
+    if (totalPages <= 1) return;
     setDirection(1);
     setPageIndex((prev) => (prev + 1) % totalPages);
     startTimer();
   };
 
   const handlePrev = () => {
+    if (totalPages <= 1) return;
     setDirection(-1);
     setPageIndex((prev) => (prev - 1 + totalPages) % totalPages);
     startTimer();
@@ -180,6 +143,11 @@ export default function TestimonialSlider() {
     setPageIndex(idx);
     startTimer();
   };
+
+  // If loading or no 5-star reviews are available, leave it completely blank
+  if (isLoading || reviews.length === 0) {
+    return null;
+  }
 
   // Slice 1 review on mobile, 2 reviews on desktop
   const currentReviews = isMobile
@@ -215,7 +183,7 @@ export default function TestimonialSlider() {
             <GoogleGLogo className="w-4 h-4" />
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-sm font-bold text-ink">4.9</span>
+            <span className="text-sm font-bold text-ink">{overallRating.toFixed(1)}</span>
             <div className="flex gap-0.5">
               {[...Array(5)].map((_, i) => (
                 <GoogleStar key={i} className="w-3.5 h-3.5" />
@@ -228,46 +196,48 @@ export default function TestimonialSlider() {
         </div>
 
         {/* Navigation Buttons and Dots */}
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-center gap-1.5 mr-1">
-            {[...Array(totalPages)].map((_, idx) => (
-              <button
-                key={idx}
-                onClick={() => handleDot(idx)}
-                className={`transition-all duration-300 rounded-full cursor-pointer ${
-                  idx === pageIndex
-                    ? 'w-5 h-1.5 bg-brand-primary'
-                    : 'w-1.5 h-1.5 bg-slate-300 hover:bg-slate-400'
-                }`}
-                aria-label={`Go to review ${idx + 1}`}
-              />
-            ))}
-          </div>
+        {totalPages > 1 && (
+          <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-1.5 mr-1">
+              {[...Array(totalPages)].map((_, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handleDot(idx)}
+                  className={`transition-all duration-300 rounded-full cursor-pointer ${
+                    idx === pageIndex
+                      ? 'w-5 h-1.5 bg-brand-primary'
+                      : 'w-1.5 h-1.5 bg-slate-300 hover:bg-slate-400'
+                  }`}
+                  aria-label={`Go to review ${idx + 1}`}
+                />
+              ))}
+            </div>
 
-          <div className="flex items-center gap-1">
-            <button
-              onClick={handlePrev}
-              className="w-8 h-8 rounded-full border border-border-main bg-surface flex items-center justify-center text-text-secondary hover:text-text-primary hover:border-brand-primary/40 hover:bg-surface-muted transition-all cursor-pointer shadow-xs"
-              aria-label="Previous review"
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M15 18l-6-6 6-6" />
-              </svg>
-            </button>
-            <button
-              onClick={handleNext}
-              className="w-8 h-8 rounded-full bg-ink text-white flex items-center justify-center hover:bg-brand-primary transition-all cursor-pointer shadow-xs"
-              aria-label="Next review"
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M9 18l6-6-6-6" />
-              </svg>
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={handlePrev}
+                className="w-8 h-8 rounded-full border border-border-main bg-surface flex items-center justify-center text-text-secondary hover:text-text-primary hover:border-brand-primary/40 hover:bg-surface-muted transition-all cursor-pointer shadow-xs"
+                aria-label="Previous review"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M15 18l-6-6 6-6" />
+                </svg>
+              </button>
+              <button
+                onClick={handleNext}
+                className="w-8 h-8 rounded-full bg-ink text-white flex items-center justify-center hover:bg-brand-primary transition-all cursor-pointer shadow-xs"
+                aria-label="Next review"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M9 18l6-6-6-6" />
+                </svg>
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Review Cards: 1 on mobile, 2 on desktop */}
+      {/* Review Cards: 1 on mobile, 2 on desktop (or 1 full card if only 1 review exists) */}
       <div className="relative overflow-hidden min-h-[300px]">
         <AnimatePresence mode="wait" custom={direction}>
           <motion.div
@@ -278,7 +248,11 @@ export default function TestimonialSlider() {
             animate="center"
             exit="exit"
             transition={{ duration: 0.35, ease: [0.25, 0.1, 0.25, 1] }}
-            className="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:gap-5"
+            className={
+              reviews.length === 1
+                ? 'grid grid-cols-1'
+                : 'grid grid-cols-1 sm:grid-cols-2 gap-4 lg:gap-5'
+            }
           >
             {currentReviews.map((item, idx) => (
               <div
@@ -335,13 +309,20 @@ export default function TestimonialSlider() {
 
                 {/* Card Bottom: Reviewer Profile */}
                 <div className="pt-3.5 border-t border-slate-100 flex items-center gap-2.5 mt-auto">
-                  <div className="relative w-9 h-9 rounded-full overflow-hidden border border-border-main shrink-0 shadow-xs">
-                    <Image
-                      src={item.photo}
-                      alt={item.name}
-                      fill
-                      className="object-cover"
-                    />
+                  <div className="relative w-9 h-9 rounded-full overflow-hidden border border-border-main shrink-0 shadow-xs bg-slate-100 flex items-center justify-center">
+                    {item.photo ? (
+                      <Image
+                        src={item.photo}
+                        alt={item.name}
+                        fill
+                        className="object-cover"
+                        unoptimized
+                      />
+                    ) : (
+                      <span className="text-xs font-bold text-text-secondary">
+                        {item.name ? item.name.charAt(0).toUpperCase() : 'G'}
+                      </span>
+                    )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1">
@@ -353,7 +334,9 @@ export default function TestimonialSlider() {
                       </svg>
                     </div>
                     <p className="text-[11px] text-text-secondary truncate font-medium">
-                      {item.role}, {item.company}
+                      {item.role && item.company
+                        ? `${item.role}, ${item.company}`
+                        : item.role || item.company || 'Google Verified Review'}
                     </p>
                   </div>
                 </div>
