@@ -5,7 +5,7 @@ import Service, { IService } from '@/models/Service';
 export class ServiceRepository {
     async findAll(filter: Record<string, any> = {}): Promise<IService[]> {
         await connectDB();
-        return Service.find(filter).sort({ order: 1, createdAt: -1 }).lean();
+        return Service.find(filter).populate('category', 'name slug').sort({ order: 1, createdAt: -1 }).lean();
     }
 
     async findAllForSitemap(): Promise<any[]> {
@@ -18,16 +18,23 @@ export class ServiceRepository {
 
     async findOne(filter: Record<string, any> = {}): Promise<IService | null> {
         await connectDB();
-        return Service.findOne(filter).lean();
+        return Service.findOne(filter).populate('category', 'name slug').lean();
     }
 
     async findOnePopulatedBySlug(slug: string): Promise<IService | null> {
         await connectDB();
         return Service.findOne({ slug, isActive: true })
             .populate('category', 'name slug')
-            .populate('subcategory', 'name slug')
-            .populate('relatedServices', 'title slug category shortDescription')
-            .populate('internalLinks.targetService', 'title slug')
+            .populate({
+                path: 'relatedServices',
+                select: 'title slug category shortDescription image',
+                populate: { path: 'category', select: 'name slug' },
+            })
+            .populate({
+                path: 'internalLinks.targetService',
+                select: 'title slug category',
+                populate: { path: 'category', select: 'name slug' },
+            })
             .lean();
     }
 
@@ -64,7 +71,7 @@ export class ServiceRepository {
         }
 
         const services = await Service.find({ ...filter, order: targetOrder })
-            .select('title slug category order createdAt _id shortDescription')
+            .select('title slug category order createdAt _id shortDescription tagline description')
             .populate('category', 'name slug')
             .sort({ createdAt: -1, _id: 1 })
             .lean();

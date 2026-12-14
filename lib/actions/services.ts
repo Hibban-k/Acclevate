@@ -4,6 +4,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { serviceService } from '@/lib/services/service.service';
 import { categoryService } from '@/lib/services/category.service';
+import { serviceRepository } from '@/lib/repositories/service.repository';
 import { revalidatePath, unstable_cache } from 'next/cache';
 import slugify from 'slugify';
 
@@ -15,13 +16,10 @@ async function checkAdminAuth() {
     return session;
 }
 
-async function getActiveServicesData(currentOrder: number | null, category: string, subcategory: string, search: string) {
+async function getActiveServicesData(currentOrder: number | null, category: string, search: string) {
     const query: any = {};
     if (category !== 'all') {
         query.category = category;
-    }
-    if (subcategory !== 'all') {
-        query.subcategory = subcategory;
     }
     if (search) {
         query.$text = { $search: search };
@@ -45,7 +43,7 @@ export async function getHomePageServicesAction() {
     const fetchHomeServices = unstable_cache(
         async () => {
             // Home page always fetches the very first order group
-            const { services, categories } = await getActiveServicesData(null, 'all', 'all', '');
+            const { services, categories } = await getActiveServicesData(null, 'all', '');
             return {
                 success: true,
                 services,
@@ -62,7 +60,7 @@ export async function getInitialServicesAction() {
     const fetchInitialServices = unstable_cache(
         async () => {
             // Initial services page load fetches the very first order group
-            const { services, categories, nextOrder } = await getActiveServicesData(null, 'all', 'all', '');
+            const { services, categories, nextOrder } = await getActiveServicesData(null, 'all', '');
             return {
                 success: true,
                 services,
@@ -76,26 +74,55 @@ export async function getInitialServicesAction() {
     return fetchInitialServices();
 }
 
+export async function getAllActiveServicesAction() {
+    const fetchAllActiveServices = unstable_cache(
+        async () => {
+            const [services, categories] = await Promise.all([
+                serviceService.getAllServices({ isActive: true }),
+                categoryService.getCachedCategoryHierarchy()
+            ]);
+            return {
+                success: true,
+                services: JSON.parse(JSON.stringify(services)),
+                categories: JSON.parse(JSON.stringify(categories))
+            };
+        },
+        ['all-active-services'],
+        { revalidate: 604800, tags: ['services', 'categories'] }
+    );
+    return fetchAllActiveServices();
+}
+
 export async function getActiveServicesAction(params?: {
     currentOrder?: number | null;
     category?: string;
-    subcategory?: string;
     search?: string;
 }) {
-    const currentOrder = params?.currentOrder ?? null;
-    const category = params?.category ?? 'all';
-    const subcategory = params?.subcategory ?? 'all';
-    const search = params?.search ?? '';
+    try {
+        const currentOrder = params?.currentOrder ?? null;
+        const category = params?.category ?? 'all';
+        const search = params?.search ?? '';
 
-    const { services, nextOrder, total, categories } = await getActiveServicesData(currentOrder, category, subcategory, search);
+        const { services, nextOrder, total, categories } = await getActiveServicesData(currentOrder, category, search);
 
-    return {
-        success: true,
-        services,
-        categories,
-        nextOrder,
-        total
-    };
+        return {
+            success: true,
+            services,
+            categories,
+            nextOrder,
+            total
+        };
+    } catch (error: any) {
+        console.error('Error in getActiveServicesAction:', error);
+        return {
+            success: false,
+            services: [],
+            categories: [],
+            nextOrder: null,
+            total: 0,
+            error: error.message || 'Failed to fetch active services'
+        };
+    }
 }
 
 export async function getServiceBySlugAction(slug: string) {
@@ -121,37 +148,33 @@ export async function getServicesAction() {
 export async function createServiceAction(data: any) {
     await checkAdminAuth();
 
-    const { title, tagline, description, category, subcategory, relatedServices, features, faqs, order, isActive } = data;
+    const { title, tagline, description, category } = data;
 
     if (!title || !tagline || !description || !category) {
-        throw new Error('Title, tagline, description, and category are required');
+        throw new Error("Title, tagline, description, and category are required");
     }
 
-    const slug = slugify(title, { lower: true, strict: true });
+    if (!data.slug) {
+        data.slug = slugify(title, { lower: true, strict: true });
+    }
 
     // Check if slug is unique
-    const existing = await serviceService.getServiceBySlug(slug);
-    let finalSlug = slug;
+    const existing = await serviceService.getServiceBySlug(data.slug);
     if (existing) {
-        finalSlug = `${slug}-${Date.now()}`;
+        data.slug = `${data.slug}-${Date.now()}`;
     }
 
-    const service = await serviceService.createService({
-        title,
-        slug: finalSlug,
-        tagline,
-        description,
-        category,
-        subcategory: subcategory || '',
-        relatedServices: relatedServices || [],
-        features: features || [],
-        faqs: faqs || [],
-        order: order || 0,
-        isActive: isActive !== undefined ? isActive : true,
-    });
+    const service = await serviceService.createService(data);
 
     revalidatePath('/');
     revalidatePath('/services');
+    if (service) {
+        const populatedService = await serviceRepository.findOnePopulatedBySlug(service.slug);
+        const categorySlug = (populatedService?.category && typeof populatedService.category === 'object' && 'slug' in populatedService.category)
+            ? (populatedService.category as any).slug
+            : 'service';
+        revalidatePath(`/services/${categorySlug}/${service.slug}`);
+    }
     revalidatePath('/admin/services');
 
     return JSON.parse(JSON.stringify(service));
@@ -175,11 +198,26 @@ export async function updateServiceAction(id: string, data: any) {
     revalidatePath('/');
     revalidatePath('/services');
     if (service) {
-        revalidatePath(`/service/${service.slug}`);
+        const populatedService = await serviceRepository.findOnePopulatedBySlug(service.slug);
+        const categorySlug = (populatedService?.category && typeof populatedService.category === 'object' && 'slug' in populatedService.category)
+            ? (populatedService.category as any).slug
+            : 'service';
+        revalidatePath(`/services/${categorySlug}/${service.slug}`);
     }
     revalidatePath('/admin/services');
 
     return JSON.parse(JSON.stringify(service));
+}
+
+export async function bulkDeleteServicesAction(ids: string[]) {
+    await checkAdminAuth();
+    for (const id of ids) {
+        await serviceService.deleteService(id);
+    }
+    revalidatePath('/');
+    revalidatePath('/services');
+    revalidatePath('/admin/services');
+    return { success: true };
 }
 
 export async function deleteServiceAction(id: string) {
@@ -196,3 +234,4 @@ export async function deleteServiceAction(id: string) {
 
     return { success: true };
 }
+

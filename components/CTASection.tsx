@@ -1,53 +1,87 @@
-import Link from 'next/link';
+"use client";
+
+import { useRef, useEffect } from 'react';
+import { Button } from '@/components/ui/Button';
+import { useScrollReveal } from '@/hooks/useGSAP';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 interface CTASectionProps {
-    title: string;
-    description: string;
-    primaryButtonText: string;
-    primaryButtonHref: string;
-    secondaryButtonText?: string;
-    secondaryButtonHref?: string;
+    title?: string;
+    description?: string;
+    primaryButtonText?: string;
+    primaryButtonHref?: string;
 }
 
 export default function CTASection({
     title,
-    description,
-    primaryButtonText,
-    primaryButtonHref,
-    secondaryButtonText,
-    secondaryButtonHref
+    description = "Tell us what you need. We'll take it from here.",
+    primaryButtonText = "Talk to an Expert",
+    primaryButtonHref = "/contact"
 }: CTASectionProps) {
+    const dividerRef = useRef<HTMLDivElement>(null);
+    const titleRef = useRef<HTMLHeadingElement>(null);
+    const btnRef = useRef<HTMLDivElement>(null);
+
+    // Divider line: scale from 0 width
+    useEffect(() => {
+        if (!dividerRef.current || typeof window === 'undefined') return;
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+        const ctx = gsap.context(() => {
+            gsap.fromTo(
+                dividerRef.current,
+                { scaleX: 0, transformOrigin: 'center' },
+                {
+                    scaleX: 1,
+                    duration: 0.8,
+                    ease: 'power3.out',
+                    scrollTrigger: {
+                        trigger: dividerRef.current,
+                        start: 'top 85%',
+                        toggleActions: 'play none none none',
+                    }
+                }
+            );
+        });
+
+        return () => ctx.revert();
+    }, []);
+
+    useScrollReveal(titleRef, { y: 40, opacity: 0, duration: 0.8, once: true });
+    useScrollReveal(btnRef, { y: 40, opacity: 0, duration: 0.8, delay: 0.15, once: true });
+
     return (
-        <section className="py-24 bg-linear-to-br from-navy-600 to-navy-800 text-white text-center relative overflow-hidden">
-            <div
-                className="absolute inset-0 opacity-10"
-                style={{
-                    backgroundImage: `radial-gradient(circle at 25% 25%, rgba(255, 255, 255, 0.2) 0%, transparent 50%),
-                                      radial-gradient(circle at 75% 75%, rgba(255, 255, 255, 0.15) 0%, transparent 50%)`
-                }}
-            />
-            <div className="relative z-10 max-w-[800px] mx-auto px-6">
-                <h2 className="text-[clamp(1.875rem,4vw,3rem)] font-semibold text-white mb-4">
-                    {title}
-                </h2>
-                <p className="text-white/70 mb-8 max-w-[500px] mx-auto text-lg">
+        <section className="closing-cta relative py-24 md:py-36 bg-linear-to-b from-slate-50 to-white text-text-primary overflow-hidden">
+            {/* Single subtle ambient glow */}
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-200 h-100 bg-surface-muted/40 rounded-full blur-[120px] pointer-events-none" />
+
+            <div className="max-w-180 mx-auto px-6 relative z-10 flex flex-col items-center text-center">
+
+                {/* Thin divider line */}
+                <div ref={dividerRef} className="w-12 h-0.5 bg-slate-300 mb-10" />
+
+                {/* Headline */}
+                {title ? (
+                    <h2 ref={titleRef} className="text-3xl md:text-4xl lg:text-5xl font-bold tracking-tight text-text-primary mb-5 leading-tight">
+                        {title}
+                    </h2>
+                ) : (
+                    <h2 ref={titleRef} className="text-3xl md:text-4xl lg:text-5xl font-bold tracking-tight text-text-primary mb-5 leading-tight">
+                        Ready to get started?
+                    </h2>
+                )}
+
+                {/* One-liner */}
+                <p className="text-base md:text-lg text-text-secondary font-light max-w-md mx-auto mb-10 leading-relaxed">
                     {description}
                 </p>
-                <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                    <Link
-                        href={primaryButtonHref}
-                        className="inline-flex items-center justify-center gap-2 px-8 py-4 text-base font-medium text-navy-600 rounded-xl hover:bg-slate-100 hover:shadow-xl transition-all duration-300"
-                    >
-                        {primaryButtonText}
-                    </Link>
-                    {secondaryButtonText && secondaryButtonHref && (
-                        <Link
-                            href={secondaryButtonHref}
-                            className="inline-flex items-center justify-center gap-2 px-8 py-4 text-base font-medium text-white border-2 border-white/30 rounded-xl hover:bg-white/10 hover:border-white/50 transition-all duration-300"
-                        >
-                            {secondaryButtonText}
-                        </Link>
-                    )}
+
+                {/* Single CTA */}
+                <div ref={btnRef}>
+                    <Button href={primaryButtonHref} variant="primary" size="lg" withArrow>
+                        {primaryButtonText.replace('→', '').trim()}
+                    </Button>
                 </div>
             </div>
         </section>
